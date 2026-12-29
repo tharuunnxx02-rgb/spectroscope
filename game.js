@@ -76,6 +76,16 @@
   // Angles are in degrees (0 = right, 90 = down, 180 = left, 270 = up)
   const LEVELS = [
     {
+      name: "Tutorial: First Alignment",
+      noWind: true,
+      nodes: [
+        { type: "emitter", x: 150, y: 300, angle: 0, color: 7, locked: true },
+        { type: "mirror", x: 420, y: 300, angle: 45, movable: true, charge: "+", rail: { x1: 420, y1: 180, x2: 420, y2: 420 } },
+        { type: "mirror", x: 650, y: 180, angle: 45, movable: true, charge: "-", rail: { x1: 650, y1: 140, x2: 650, y2: 360 } },
+        { type: "obelisk", x: 840, y: 180, requiredColor: 7, locked: true }
+      ]
+    },
+    {
       name: "First Light",
       nodes: [
         { type: "emitter", x: 140, y: 300, angle: 0, color: 7, locked: true },
@@ -839,10 +849,13 @@
     drawGrid();
     drawRails();
 
-    // Warm desert dust motes
+    // Warm desert dust motes (still when noWind is active)
+    const hasWind = !LEVELS[currentLevelIdx]?.noWind;
     for (const d of dust) {
-      d.x = (d.x + d.vx * dt + WORLD_W) % WORLD_W;
-      d.y = (d.y + d.vy * dt + WORLD_H) % WORLD_H;
+      if (hasWind) {
+        d.x = (d.x + d.vx * dt + WORLD_W) % WORLD_W;
+        d.y = (d.y + d.vy * dt + WORLD_H) % WORLD_H;
+      }
       ctx.fillStyle = `rgba(255, 205, 130, ${d.alpha})`;
       ctx.beginPath();
       ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
