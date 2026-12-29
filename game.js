@@ -264,7 +264,9 @@
         y1: ray.y,
         x2: endX,
         y2: endY,
-        color: ray.color
+        color: ray.color,
+        sourceId: ray.sourceId,
+        targetId: hitNode ? hitNode.id : null
       });
 
       if (!hitNode) continue;
@@ -560,18 +562,33 @@
       ctx.lineTo(r.x2, r.y2);
       ctx.stroke();
 
-      // Animated pulse along beam
+      // Animated colorful light bands moving along the beam (enhanced for selected node)
+      const throughSelected =
+        selectedNode && (r.sourceId === selectedNode.id || r.targetId === selectedNode.id);
+      const bandColors = r.color === 7
+        ? ["#ff3b5c", "#ffe44d", "#38e56b", "#4deeea", "#3b82ff"]
+        : [col.hex, "#ffffff", col.hex];
+
       const dx = r.x2 - r.x1;
       const dy = r.y2 - r.y1;
       const len = Math.hypot(dx, dy);
-      if (len > 20) {
-        const t = ((animTime * 140) % len) / len;
-        const px = r.x1 + dx * t;
-        const py = r.y1 + dy * t;
-        ctx.fillStyle = "#ffffff";
-        ctx.beginPath();
-        ctx.arc(px, py, 2.5, 0, Math.PI * 2);
-        ctx.fill();
+      if (len > 16) {
+        const bandCount = throughSelected ? 5 : 2;
+        for (let i = 0; i < bandCount; i++) {
+          const t = (((animTime * (throughSelected ? 0.55 : 0.35)) + i / bandCount) % 1);
+          const bx = r.x1 + dx * t;
+          const by = r.y1 + dy * t;
+          const bColor = bandColors[i % bandColors.length];
+          const nx = (dx / len) * (throughSelected ? 12 : 7);
+          const ny = (dy / len) * (throughSelected ? 12 : 7);
+
+          ctx.strokeStyle = bColor;
+          ctx.lineWidth = throughSelected ? 4.5 : 2.5;
+          ctx.beginPath();
+          ctx.moveTo(bx - nx * 0.5, by - ny * 0.5);
+          ctx.lineTo(bx + nx * 0.5, by + ny * 0.5);
+          ctx.stroke();
+        }
       }
     }
     ctx.restore();
