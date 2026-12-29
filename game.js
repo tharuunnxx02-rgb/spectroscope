@@ -79,8 +79,8 @@
       name: "First Light",
       nodes: [
         { type: "emitter", x: 140, y: 300, angle: 0, color: 7, locked: true },
-        { type: "prism", x: 380, y: 300, angle: 0, movable: true, rail: { x1: 380, y1: 150, x2: 380, y2: 450 } },
-        { type: "prism", x: 600, y: 300, angle: 45, movable: true, rail: { x1: 600, y1: 150, x2: 600, y2: 450 } },
+        { type: "prism", x: 380, y: 300, angle: 0, movable: true, charge: "+", rail: { x1: 380, y1: 150, x2: 380, y2: 450 } },
+        { type: "prism", x: 600, y: 300, angle: 45, movable: true, charge: "-", rail: { x1: 600, y1: 150, x2: 600, y2: 450 } },
         { type: "obelisk", x: 840, y: 170, requiredColor: 1, locked: true },
         { type: "obelisk", x: 840, y: 300, requiredColor: 2, locked: true },
         { type: "obelisk", x: 840, y: 430, requiredColor: 4, locked: true }
@@ -200,6 +200,27 @@
 
   function normalizeAngle(d) {
     return ((d % 360) + 360) % 360;
+  }
+
+  function sameRail(r1, r2) {
+    if (!r1 || !r2) return false;
+    return (
+      Math.hypot(r1.x1 - r2.x1, r1.y1 - r2.y1) < 5 &&
+      Math.hypot(r1.x2 - r2.x2, r1.y2 - r2.y2) < 5
+    );
+  }
+
+  function canMoveTo(node, nx, ny) {
+    if (!node.charge || !node.rail) return true;
+    for (const other of nodes) {
+      if (other === node || !other.movable || !other.rail) continue;
+      if (other.charge === node.charge && sameRail(node.rail, other.rail)) {
+        if (Math.hypot(nx - other.x, ny - other.y) < 52) {
+          return false;
+        }
+      }
+    }
+    return true;
   }
 
   function rayCircleIntersect(ox, oy, dx, dy, cx, cy, r) {
@@ -592,6 +613,14 @@
         }
       }
     }
+    if (n.charge) {
+      ctx.fillStyle = n.charge === "+" ? "#ff7b54" : "#4deeea";
+      ctx.font = "bold 12px Segoe UI";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(n.charge, 22, -22);
+    }
+
     ctx.restore();
   }
 
@@ -776,6 +805,14 @@
       });
     }
 
+    if (n.charge) {
+      ctx.fillStyle = n.charge === "+" ? "#ff7b54" : "#4deeea";
+      ctx.font = "bold 12px Segoe UI";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(n.charge, 22, -22);
+    }
+
     ctx.restore();
   }
 
@@ -842,8 +879,12 @@
         const dy = y2 - y1;
         const lenSq = dx * dx + dy * dy;
         const t = lenSq > 0 ? Math.max(0, Math.min(1, ((tx - x1) * dx + (ty - y1) * dy) / lenSq)) : 0;
-        draggingNode.x = x1 + dx * t;
-        draggingNode.y = y1 + dy * t;
+        const nx = x1 + dx * t;
+        const ny = y1 + dy * t;
+        if (canMoveTo(draggingNode, nx, ny)) {
+          draggingNode.x = nx;
+          draggingNode.y = ny;
+        }
       } else {
         draggingNode.x = Math.max(40, Math.min(WORLD_W - 40, tx));
         draggingNode.y = Math.max(40, Math.min(WORLD_H - 40, ty));
@@ -939,8 +980,12 @@
         const lenSq = dx * dx + dy * dy;
         let t = lenSq > 0 ? ((selectedNode.x - x1) * dx + (selectedNode.y - y1) * dy) / lenSq : 0;
         t = Math.max(0, Math.min(1, t + dir * 0.06));
-        selectedNode.x = x1 + dx * t;
-        selectedNode.y = y1 + dy * t;
+        const nx = x1 + dx * t;
+        const ny = y1 + dy * t;
+        if (canMoveTo(selectedNode, nx, ny)) {
+          selectedNode.x = nx;
+          selectedNode.y = ny;
+        }
       } else {
         selectedNode.angle = normalizeAngle((selectedNode.angle || 0) + dir * 45);
       }
