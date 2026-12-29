@@ -6,6 +6,7 @@
   const levelNameEl = document.getElementById("level-name");
   const movesDisplay = document.getElementById("moves-display");
   const obelisksDisplay = document.getElementById("obelisks-display");
+  const timeDisplay = document.getElementById("time-display");
   const scoreDisplay = document.getElementById("score-display");
   const victoryOverlay = document.getElementById("victory-overlay");
   const victorySubtitle = document.getElementById("victory-subtitle");
@@ -160,6 +161,7 @@
   let rays = [];
   let moves = 0;
   let score = 0;
+  let timeRemaining = 90;
   const activatedLocks = new Set();
   let levelSolved = false;
   let gameStarted = false;
@@ -190,6 +192,7 @@
       wasLit: false
     }));
     moves = 0;
+    timeRemaining = 90;
     levelSolved = false;
     selectedNode = nodes.find(n => !n.locked) || null;
     victoryOverlay.classList.add("hidden");
@@ -204,6 +207,7 @@
     const obelisks = nodes.filter(n => n.type === "obelisk");
     const litCount = obelisks.filter(o => o.receivedColor === o.requiredColor).length;
     obelisksDisplay.textContent = `${litCount} / ${obelisks.length}`;
+    timeDisplay.textContent = `${Math.ceil(timeRemaining)}s`;
     scoreDisplay.textContent = score;
   }
 
@@ -838,6 +842,11 @@
   function render(now) {
     const dt = 0.016;
     animTime += dt;
+
+    if (gameStarted && !levelSolved && timeRemaining > 0) {
+      timeRemaining = Math.max(0, timeRemaining - dt);
+      timeDisplay.textContent = `${Math.ceil(timeRemaining)}s`;
+    }
 
     const dpr = window.devicePixelRatio || 1;
     const rect = canvas.getBoundingClientRect();
