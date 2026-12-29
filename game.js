@@ -10,6 +10,8 @@
   const scoreDisplay = document.getElementById("score-display");
   const victoryOverlay = document.getElementById("victory-overlay");
   const victorySubtitle = document.getElementById("victory-subtitle");
+  const gameoverOverlay = document.getElementById("gameover-overlay");
+  const btnRetry = document.getElementById("btn-retry");
   const startOverlay = document.getElementById("start-overlay");
   const btnStart = document.getElementById("btn-start");
 
@@ -82,8 +84,8 @@
       noWind: true,
       nodes: [
         { type: "emitter", x: 150, y: 300, angle: 0, color: 7, locked: true },
-        { type: "mirror", x: 420, y: 300, angle: 45, movable: true, charge: "+", rail: { x1: 420, y1: 180, x2: 420, y2: 420 } },
-        { type: "mirror", x: 650, y: 180, angle: 45, movable: true, charge: "-", rail: { x1: 650, y1: 140, x2: 650, y2: 360 } },
+        { type: "mirror", x: 420, y: 340, angle: 135, movable: true, charge: "+", rail: { x1: 420, y1: 220, x2: 420, y2: 420 } },
+        { type: "mirror", x: 500, y: 180, angle: 135, movable: true, charge: "-", rail: { x1: 340, y1: 180, x2: 560, y2: 180 } },
         { type: "obelisk", x: 840, y: 180, requiredColor: 7, locked: true }
       ]
     },
@@ -92,11 +94,11 @@
       nodes: [
         { type: "emitter", x: 130, y: 300, angle: 0, color: 7, locked: true },
         { type: "prism", x: 320, y: 300, angle: 0, movable: true, charge: "+", rail: { x1: 320, y1: 160, x2: 320, y2: 440 } },
-        { type: "mirror", x: 520, y: 200, angle: 45, movable: true, charge: "-", rail: { x1: 520, y1: 120, x2: 520, y2: 280 } },
-        { type: "mirror", x: 520, y: 400, angle: 135, movable: true, charge: "+", rail: { x1: 520, y1: 320, x2: 520, y2: 480 } },
-        { type: "filter", x: 700, y: 200, angle: 0, filterColor: 1, movable: true, charge: "-", rail: { x1: 660, y1: 200, x2: 760, y2: 200 } },
-        { type: "obelisk", x: 860, y: 200, requiredColor: 1, locked: true },
-        { type: "obelisk", x: 860, y: 400, requiredColor: 4, locked: true }
+        { type: "filter", x: 520, y: 202, angle: 0, filterColor: 1, movable: true, charge: "-", rail: { x1: 460, y1: 202, x2: 580, y2: 202 } },
+        { type: "mirror", x: 520, y: 398, angle: 0, movable: true, charge: "+", rail: { x1: 520, y1: 320, x2: 520, y2: 480 } },
+        { type: "mirror", x: 640, y: 398, angle: 45, movable: true, charge: "-", rail: { x1: 640, y1: 320, x2: 640, y2: 480 } },
+        { type: "obelisk", x: 780, y: 76, requiredColor: 1, locked: true },
+        { type: "obelisk", x: 780, y: 524, requiredColor: 4, locked: true }
       ]
     },
     {
@@ -165,6 +167,7 @@
   let timeRemaining = 90;
   const activatedLocks = new Set();
   let levelSolved = false;
+  let gameOver = false;
   let gameStarted = false;
   let windTimer = 0;
   let windDir = 1;
@@ -202,8 +205,10 @@
     windDir = 1;
     holdTimer = 0;
     levelSolved = false;
+    gameOver = false;
     selectedNode = nodes.find(n => !n.locked) || null;
     victoryOverlay.classList.add("hidden");
+    gameoverOverlay.classList.add("hidden");
     updateRays();
     updateHUD();
   }
@@ -923,9 +928,13 @@
     const dt = 0.016;
     animTime += dt;
 
-    if (gameStarted && !levelSolved && timeRemaining > 0) {
+    if (gameStarted && !levelSolved && !gameOver && timeRemaining > 0) {
       timeRemaining = Math.max(0, timeRemaining - dt);
       timeDisplay.textContent = `${Math.ceil(timeRemaining)}s`;
+      if (timeRemaining <= 0) {
+        gameOver = true;
+        gameoverOverlay.classList.remove("hidden");
+      }
     }
 
     // Level 2: require both elemental locks to stay matched for 3 seconds
@@ -1124,7 +1133,7 @@
   });
 
   canvas.addEventListener("mousedown", e => {
-    if (!gameStarted || levelSolved) return;
+    if (!gameStarted || levelSolved || gameOver) return;
     const rect = canvas.getBoundingClientRect();
     const { x, y } = screenToWorld(e.clientX - rect.left, e.clientY - rect.top);
     const node = findNodeAt(x, y);
@@ -1188,7 +1197,7 @@
       return;
     }
 
-    if (!selectedNode || levelSolved) return;
+    if (!selectedNode || levelSolved || gameOver) return;
 
     const dir =
       key === "a" || e.key === "ArrowLeft" || e.key === "ArrowUp"
@@ -1232,6 +1241,7 @@
   btnNext.addEventListener("click", () => loadLevel(currentLevelIdx + 1));
   btnReset.addEventListener("click", () => loadLevel(currentLevelIdx));
   btnReplay.addEventListener("click", () => loadLevel(currentLevelIdx));
+  btnRetry.addEventListener("click", () => loadLevel(currentLevelIdx));
   btnNextLevel.addEventListener("click", () => loadLevel(currentLevelIdx + 1));
   btnSound.addEventListener("click", () => {
     soundEnabled = !soundEnabled;
