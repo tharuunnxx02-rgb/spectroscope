@@ -6,6 +6,7 @@
   const levelNameEl = document.getElementById("level-name");
   const movesDisplay = document.getElementById("moves-display");
   const obelisksDisplay = document.getElementById("obelisks-display");
+  const scoreDisplay = document.getElementById("score-display");
   const victoryOverlay = document.getElementById("victory-overlay");
   const victorySubtitle = document.getElementById("victory-subtitle");
   const startOverlay = document.getElementById("start-overlay");
@@ -158,6 +159,8 @@
   let nodes = [];
   let rays = [];
   let moves = 0;
+  let score = 0;
+  const activatedLocks = new Set();
   let levelSolved = false;
   let gameStarted = false;
   let hoveredNode = null;
@@ -201,6 +204,7 @@
     const obelisks = nodes.filter(n => n.type === "obelisk");
     const litCount = obelisks.filter(o => o.receivedColor === o.requiredColor).length;
     obelisksDisplay.textContent = `${litCount} / ${obelisks.length}`;
+    scoreDisplay.textContent = score;
   }
 
   // --- Raycasting & Optics ---
@@ -395,6 +399,11 @@
       const lit = ob.receivedColor === ob.requiredColor;
       if (lit && !ob.wasLit) {
         playResonate();
+        const lockKey = `${currentLevelIdx}-${ob.id}`;
+        if (!activatedLocks.has(lockKey)) {
+          activatedLocks.add(lockKey);
+          score += 100;
+        }
       }
       ob.wasLit = lit;
       ob.activated = lit;
