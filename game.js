@@ -1,0 +1,694 @@
+(() => {
+  const canvas = document.getElementById("game-canvas");
+  const ctx = canvas.getContext("2d");
+
+  const levelDisplay = document.getElementById("level-display");
+  const levelNameEl = document.getElementById("level-name");
+  const movesDisplay = document.getElementById("moves-display");
+  const obelisksDisplay = document.getElementById("obelisks-display");
+  const victoryOverlay = document.getElementById("victory-overlay");
+  const victorySubtitle = document.getElementById("victory-subtitle");
+
+  const btnPrev = document.getElementById("btn-prev");
+  const btnNext = document.getElementById("btn-next");
+  const btnReset = document.getElementById("btn-reset");
+  const btnSound = document.getElementById("btn-sound");
+  const btnReplay = document.getElementById("btn-replay");
+  const btnNextLevel = document.getElementById("btn-next-level");
+
+  // Logical coordinate space: 1000 x 600
+  const WORLD_W = 1000;
+  const WORLD_H = 600;
+  const MAX_RAY_BOUNCES = 32;
+  const MAX_RAY_DIST = 1600;
+
+  // Color bitmask: R=1, G=2, B=4
+  const COLOR_MAP = {
+    1: { name: "Red", hex: "#ff3b5c", rgb: "255, 59, 92" },
+    2: { name: "Green", hex: "#38e56b", rgb: "56, 229, 107" },
+    4: { name: "Blue", hex: "#3b82ff", rgb: "59, 130, 255" },
+    3: { name: "Yellow", hex: "#ffe44d", rgb: "255, 228, 77" },
+    6: { name: "Cyan", hex: "#4deeea", rgb: "77, 238, 234" },
+    5: { name: "Magenta", hex: "#e85dff", rgb: "232, 93, 255" },
+    7: { name: "White", hex: "#ffffff", rgb: "255, 255, 255" }
+  };
+
+  // --- Web Audio Synthesizer ---
+  let audioCtx = null;
+  let soundEnabled = true;
+
+  function playTone(freq, duration = 0.12, type = "sine", gainVal = 0.08) {
+    if (!soundEnabled) return;
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    gain.gain.setValueAtTime(gainVal, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + duration);
+  }
+
+  function playClick() {
+    playTone(520, 0.06, "triangle", 0.06);
+  }
+
+  function playResonate() {
+    playTone(660, 0.25, "sine", 0.09);
+    setTimeout(() => playTone(880, 0.3, "sine", 0.07), 60);
+  }
+
+  function playVictory() {
+    [440, 554.37, 659.25, 880].forEach((f, i) => {
+      setTimeout(() => playTone(f, 0.45, "sine", 0.08), i * 80);
+    });
+  }
+
+  // --- Level Definitions ---
+  // Angles are in degrees (0 = right, 90 = down, 180 = left, 270 = up)
+  const LEVELS = [
+    {
+      name: "First Light",
+      nodes: [
+        { type: "emitter", x: 160, y: 300, angle: 0, color: 7, locked: true },
+        { type: "mirror", x: 500, y: 300, angle: 0, movable: false },
+        { type: "obelisk", x: 500, y: 120, requiredColor: 7, locked: true }
+      ]
+    },
+    {
+      name: "Chromatic Split",
+      nodes: [
+        { type: "emitter", x: 140, y: 300, angle: 0, color: 7, locked: true },
+        { type: "prism", x: 440, y: 300, angle: 90, movable: false },
+        { type: "obelisk", x: 740, y: 160, requiredColor: 1, locked: true },
+        { type: "obelisk", x: 740, y: 440, requiredColor: 4, locked: true }
+      ]
+    },
+    {
+      name: "The Tri-Obelisk",
+      nodes: [
+        { type: "emitter", x: 140, y: 300, angle: 0, color: 7, locked: true },
+        { type: "prism", x: 380, y: 300, angle: 0, movable: false },
+        { type: "mirror", x: 640, y: 160, angle: 0, movable: true },
+        { type: "mirror", x: 640, y: 440, angle: 45, movable: true },
+        { type: "obelisk", x: 840, y: 300, requiredColor: 2, locked: true },
+        { type: "obelisk", x: 840, y: 160, requiredColor: 1, locked: true },
+        { type: "obelisk", x: 840, y: 440, requiredColor: 4, locked: true }
+      ]
+    },
+    {
+      name: "Spectral Synthesis",
+      nodes: [
+        { type: "emitter", x: 150, y: 200, angle: 0, color: 1, locked: true },
+        { type: "emitter", x: 150, y: 400, angle: 0, color: 2, locked: true },
+        { type: "mirror", x: 460, y: 200, angle: 0, movable: false },
+        { type: "mirror", x: 460, y: 400, angle: 0, movable: false },
+        { type: "obelisk", x: 760, y: 300, requiredColor: 3, locked: true }
+      ]
+    },
+    {
+      name: "Filter Gate",
+      nodes: [
+        { type: "emitter", x: 140, y: 300, angle: 0, color: 7, locked: true },
+        { type: "prism", x: 360, y: 300, angle: 0, movable: false },
+        { type: "filter", x: 560, y: 190, angle: 0, filterColor: 1, movable: true },
+        { type: "mirror", x: 560, y: 410, angle: 90, movable: true },
+        { type: "obelisk", x: 820, y: 190, requiredColor: 1, locked: true },
+        { type: "obelisk", x: 820, y: 410, requiredColor: 4, locked: true }
+      ]
+    },
+    {
+      name: "Obsidian Labyrinth",
+      nodes: [
+        { type: "emitter", x: 130, y: 140, angle: 0, color: 7, locked: true },
+        { type: "splitter", x: 380, y: 140, angle: 0, movable: false },
+        { type: "prism", x: 380, y: 420, angle: 45, movable: false },
+        { type: "mirror", x: 680, y: 140, angle: 0, movable: true },
+        { type: "mirror", x: 680, y: 420, angle: 0, movable: true },
+        { type: "obelisk", x: 860, y: 140, requiredColor: 7, locked: true },
+        { type: "obelisk", x: 860, y: 300, requiredColor: 1, locked: true },
+        { type: "obelisk", x: 860, y: 480, requiredColor: 4, locked: true }
+      ]
+    }
+  ];
+
+  // --- Game State ---
+  let currentLevelIdx = 0;
+  let nodes = [];
+  let rays = [];
+  let moves = 0;
+  let levelSolved = false;
+  let hoveredNode = null;
+  let draggingNode = null;
+  let dragOffset = { x: 0, y: 0 };
+  let didDrag = false;
+  let animTime = 0;
+
+  // Ambient dust particles
+  const dust = Array.from({ length: 48 }, () => ({
+    x: Math.random() * WORLD_W,
+    y: Math.random() * WORLD_H,
+    r: 0.8 + Math.random() * 1.6,
+    vx: (Math.random() - 0.5) * 8,
+    vy: (Math.random() - 0.5) * 8,
+    alpha: 0.15 + Math.random() * 0.35
+  }));
+
+  function loadLevel(idx) {
+    currentLevelIdx = (idx + LEVELS.length) % LEVELS.length;
+    const def = LEVELS[currentLevelIdx];
+    nodes = def.nodes.map((n, i) => ({
+      id: i,
+      ...n,
+      receivedColor: 0,
+      wasLit: false
+    }));
+    moves = 0;
+    levelSolved = false;
+    victoryOverlay.classList.add("hidden");
+    updateRays();
+    updateHUD();
+  }
+
+  function updateHUD() {
+    levelDisplay.textContent = `${currentLevelIdx + 1} / ${LEVELS.length}`;
+    levelNameEl.textContent = LEVELS[currentLevelIdx].name;
+    movesDisplay.textContent = moves;
+    const obelisks = nodes.filter(n => n.type === "obelisk");
+    const litCount = obelisks.filter(o => o.receivedColor === o.requiredColor).length;
+    obelisksDisplay.textContent = `${litCount} / ${obelisks.length}`;
+  }
+
+  // --- Raycasting & Optics ---
+  function degToRad(d) {
+    return (d * Math.PI) / 180;
+  }
+
+  function normalizeAngle(d) {
+    return ((d % 360) + 360) % 360;
+  }
+
+  function rayCircleIntersect(ox, oy, dx, dy, cx, cy, r) {
+    const fx = ox - cx;
+    const fy = oy - cy;
+    const b = 2 * (fx * dx + fy * dy);
+    const c = fx * fx + fy * fy - r * r;
+    const disc = b * b - 4 * c;
+    if (disc < 0) return null;
+    const sqrtDisc = Math.sqrt(disc);
+    const t1 = (-b - sqrtDisc) / 2;
+    const t2 = (-b + sqrtDisc) / 2;
+    if (t1 > 2) return t1;
+    if (t2 > 2) return t2;
+    return null;
+  }
+
+  function updateRays() {
+    rays = [];
+    nodes.forEach(n => {
+      if (n.type === "obelisk") n.receivedColor = 0;
+    });
+
+    const queue = [];
+    nodes.forEach(n => {
+      if (n.type === "emitter") {
+        const rad = degToRad(n.angle);
+        queue.push({
+          x: n.x,
+          y: n.y,
+          dx: Math.cos(rad),
+          dy: Math.sin(rad),
+          color: n.color,
+          depth: 0,
+          sourceId: n.id
+        });
+      }
+    });
+
+    while (queue.length > 0) {
+      const ray = queue.shift();
+      if (ray.depth > MAX_RAY_BOUNCES || ray.color === 0) continue;
+
+      let closestT = MAX_RAY_DIST;
+      let hitNode = null;
+
+      for (const node of nodes) {
+        if (node.id === ray.sourceId && ray.depth === 0) continue;
+        const radius = node.type === "obelisk" ? 26 : 24;
+        const t = rayCircleIntersect(ray.x, ray.y, ray.dx, ray.dy, node.x, node.y, radius);
+        if (t !== null && t < closestT) {
+          closestT = t;
+          hitNode = node;
+        }
+      }
+
+      const endX = hitNode ? hitNode.x : ray.x + ray.dx * closestT;
+      const endY = hitNode ? hitNode.y : ray.y + ray.dy * closestT;
+
+      rays.push({
+        x1: ray.x,
+        y1: ray.y,
+        x2: endX,
+        y2: endY,
+        color: ray.color
+      });
+
+      if (!hitNode) continue;
+
+      if (hitNode.type === "obelisk") {
+        hitNode.receivedColor |= ray.color;
+      } else if (hitNode.type === "mirror") {
+        // Mirror normal is perpendicular to its surface angle
+        const normalRad = degToRad(hitNode.angle + 90);
+        const nx = Math.cos(normalRad);
+        const ny = Math.sin(normalRad);
+        const dot = ray.dx * nx + ray.dy * ny;
+        const rx = ray.dx - 2 * dot * nx;
+        const ry = ray.dy - 2 * dot * ny;
+        queue.push({
+          x: hitNode.x + rx * 2,
+          y: hitNode.y + ry * 2,
+          dx: rx,
+          dy: ry,
+          color: ray.color,
+          depth: ray.depth + 1,
+          sourceId: hitNode.id
+        });
+      } else if (hitNode.type === "splitter") {
+        // Reflects AND transmits
+        const normalRad = degToRad(hitNode.angle + 90);
+        const nx = Math.cos(normalRad);
+        const ny = Math.sin(normalRad);
+        const dot = ray.dx * nx + ray.dy * ny;
+        const rx = ray.dx - 2 * dot * nx;
+        const ry = ray.dy - 2 * dot * ny;
+        queue.push({
+          x: hitNode.x + rx * 2,
+          y: hitNode.y + ry * 2,
+          dx: rx,
+          dy: ry,
+          color: ray.color,
+          depth: ray.depth + 1,
+          sourceId: hitNode.id
+        });
+        queue.push({
+          x: hitNode.x + ray.dx * 26,
+          y: hitNode.y + ray.dy * 26,
+          dx: ray.dx,
+          dy: ray.dy,
+          color: ray.color,
+          depth: ray.depth + 1,
+          sourceId: hitNode.id
+        });
+      } else if (hitNode.type === "filter") {
+        const filtered = ray.color & hitNode.filterColor;
+        if (filtered > 0) {
+          queue.push({
+            x: hitNode.x + ray.dx * 26,
+            y: hitNode.y + ray.dy * 26,
+            dx: ray.dx,
+            dy: ray.dy,
+            color: filtered,
+            depth: ray.depth + 1,
+            sourceId: hitNode.id
+          });
+        }
+      } else if (hitNode.type === "prism") {
+        // Splits composite beam into R, G, B at -26°, 0°, +26° relative to prism orientation
+        const baseAngle = Math.atan2(ray.dy, ray.dx);
+        const spread = degToRad(26);
+        const channels = [
+          { bit: 1, offset: -spread },
+          { bit: 2, offset: 0 },
+          { bit: 4, offset: spread }
+        ];
+        channels.forEach(ch => {
+          if (ray.color & ch.bit) {
+            const a = baseAngle + ch.offset + degToRad(hitNode.angle) * 0.15;
+            const dx = Math.cos(a);
+            const dy = Math.sin(a);
+            queue.push({
+              x: hitNode.x + dx * 26,
+              y: hitNode.y + dy * 26,
+              dx,
+              dy,
+              color: ch.bit,
+              depth: ray.depth + 1,
+              sourceId: hitNode.id
+            });
+          }
+        });
+      }
+    }
+
+    // Check obelisk resonance & victory
+    const obelisks = nodes.filter(n => n.type === "obelisk");
+    let allLit = obelisks.length > 0;
+    for (const ob of obelisks) {
+      const lit = ob.receivedColor === ob.requiredColor;
+      if (lit && !ob.wasLit) {
+        playResonate();
+      }
+      ob.wasLit = lit;
+      if (!lit) allLit = false;
+    }
+
+    if (allLit && !levelSolved) {
+      levelSolved = true;
+      playVictory();
+      victorySubtitle.textContent = `Chamber aligned in ${moves} move${moves === 1 ? "" : "s"}.`;
+      setTimeout(() => {
+        victoryOverlay.classList.remove("hidden");
+      }, 350);
+    }
+    updateHUD();
+  }
+
+  // --- Rendering ---
+  function getViewportTransform() {
+    const rect = canvas.getBoundingClientRect();
+    const scale = Math.min(rect.width / WORLD_W, rect.height / WORLD_H);
+    const offsetX = (rect.width - WORLD_W * scale) / 2;
+    const offsetY = (rect.height - WORLD_H * scale) / 2;
+    return { scale, offsetX, offsetY, width: rect.width, height: rect.height };
+  }
+
+  function screenToWorld(sx, sy) {
+    const { scale, offsetX, offsetY } = getViewportTransform();
+    return {
+      x: (sx - offsetX) / scale,
+      y: (sy - offsetY) / scale
+    };
+  }
+
+  function drawGrid() {
+    ctx.strokeStyle = "rgba(120, 160, 210, 0.06)";
+    ctx.lineWidth = 1;
+    const step = 40;
+    for (let x = 0; x <= WORLD_W; x += step) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, WORLD_H);
+      ctx.stroke();
+    }
+    for (let y = 0; y <= WORLD_H; y += step) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(WORLD_W, y);
+      ctx.stroke();
+    }
+  }
+
+  function drawRays() {
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    for (const r of rays) {
+      const col = COLOR_MAP[r.color] || COLOR_MAP[7];
+      // Outer glow
+      ctx.strokeStyle = `rgba(${col.rgb}, 0.25)`;
+      ctx.lineWidth = 12;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(r.x1, r.y1);
+      ctx.lineTo(r.x2, r.y2);
+      ctx.stroke();
+
+      // Core beam
+      ctx.strokeStyle = `rgba(${col.rgb}, 0.92)`;
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(r.x1, r.y1);
+      ctx.lineTo(r.x2, r.y2);
+      ctx.stroke();
+
+      // Animated pulse along beam
+      const dx = r.x2 - r.x1;
+      const dy = r.y2 - r.y1;
+      const len = Math.hypot(dx, dy);
+      if (len > 20) {
+        const t = ((animTime * 140) % len) / len;
+        const px = r.x1 + dx * t;
+        const py = r.y1 + dy * t;
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(px, py, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawNode(n) {
+    ctx.save();
+    ctx.translate(n.x, n.y);
+
+    const isHovered = hoveredNode === n;
+    if (isHovered && !n.locked) {
+      ctx.strokeStyle = "rgba(77, 238, 234, 0.5)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 32, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    if (n.type === "emitter") {
+      const col = COLOR_MAP[n.color];
+      ctx.rotate(degToRad(n.angle));
+      ctx.fillStyle = "#1a2234";
+      ctx.strokeStyle = col.hex;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, 22, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Emitter nozzle
+      ctx.fillStyle = col.hex;
+      ctx.beginPath();
+      ctx.moveTo(14, -6);
+      ctx.lineTo(26, 0);
+      ctx.lineTo(14, 6);
+      ctx.closePath();
+      ctx.fill();
+    } else if (n.type === "mirror" || n.type === "splitter") {
+      ctx.rotate(degToRad(n.angle));
+      // Base ring
+      ctx.fillStyle = n.movable ? "rgba(77, 238, 234, 0.08)" : "rgba(255,255,255,0.04)";
+      ctx.strokeStyle = n.movable ? "rgba(77, 238, 234, 0.35)" : "rgba(140,170,210,0.25)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, 24, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Reflective bar
+      ctx.strokeStyle = n.type === "splitter" ? "#7dd3fc" : "#e2e8f0";
+      ctx.lineWidth = n.type === "splitter" ? 3 : 5;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(-22, 0);
+      ctx.lineTo(22, 0);
+      ctx.stroke();
+    } else if (n.type === "prism") {
+      ctx.rotate(degToRad(n.angle));
+      ctx.fillStyle = "rgba(140, 220, 255, 0.14)";
+      ctx.strokeStyle = "#8be9fd";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      for (let i = 0; i < 3; i++) {
+        const a = (i * 2 * Math.PI) / 3 - Math.PI / 2;
+        const px = Math.cos(a) * 24;
+        const py = Math.sin(a) * 24;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (n.type === "filter") {
+      const col = COLOR_MAP[n.filterColor];
+      ctx.fillStyle = `rgba(${col.rgb}, 0.18)`;
+      ctx.strokeStyle = col.hex;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, 22, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = col.hex;
+      ctx.font = "bold 11px Segoe UI";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(col.name[0], 0, 1);
+    } else if (n.type === "obelisk") {
+      const req = COLOR_MAP[n.requiredColor];
+      const lit = n.receivedColor === n.requiredColor;
+
+      if (lit) {
+        const pulse = 30 + Math.sin(animTime * 5) * 4;
+        ctx.strokeStyle = `rgba(${req.rgb}, 0.45)`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, 0, pulse, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Octagonal obelisk base
+      ctx.fillStyle = lit ? `rgba(${req.rgb}, 0.25)` : "#131926";
+      ctx.strokeStyle = req.hex;
+      ctx.lineWidth = lit ? 3 : 2;
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const a = (i * Math.PI) / 4 + Math.PI / 8;
+        const px = Math.cos(a) * 25;
+        const py = Math.sin(a) * 25;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Inner gem
+      ctx.fillStyle = lit ? "#ffffff" : req.hex;
+      ctx.beginPath();
+      ctx.arc(0, 0, 7, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  function render(now) {
+    const dt = 0.016;
+    animTime += dt;
+
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.getBoundingClientRect();
+    if (canvas.width !== Math.floor(rect.width * dpr) || canvas.height !== Math.floor(rect.height * dpr)) {
+      canvas.width = Math.floor(rect.width * dpr);
+      canvas.height = Math.floor(rect.height * dpr);
+    }
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, rect.width, rect.height);
+
+    const { scale, offsetX, offsetY } = getViewportTransform();
+    ctx.save();
+    ctx.translate(offsetX, offsetY);
+    ctx.scale(scale, scale);
+
+    drawGrid();
+
+    // Dust motes
+    for (const d of dust) {
+      d.x = (d.x + d.vx * dt + WORLD_W) % WORLD_W;
+      d.y = (d.y + d.vy * dt + WORLD_H) % WORLD_H;
+      ctx.fillStyle = `rgba(180, 210, 255, ${d.alpha})`;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    drawRays();
+    nodes.forEach(drawNode);
+
+    ctx.restore();
+    requestAnimationFrame(render);
+  }
+
+  // --- Input Handling ---
+  function findNodeAt(wx, wy) {
+    for (let i = nodes.length - 1; i >= 0; i--) {
+      const n = nodes[i];
+      if (Math.hypot(wx - n.x, wy - n.y) <= 28) return n;
+    }
+    return null;
+  }
+
+  canvas.addEventListener("mousemove", e => {
+    const rect = canvas.getBoundingClientRect();
+    const { x, y } = screenToWorld(e.clientX - rect.left, e.clientY - rect.top);
+
+    if (draggingNode) {
+      didDrag = true;
+      draggingNode.x = Math.max(40, Math.min(WORLD_W - 40, x + dragOffset.x));
+      draggingNode.y = Math.max(40, Math.min(WORLD_H - 40, y + dragOffset.y));
+      updateRays();
+      return;
+    }
+
+    hoveredNode = findNodeAt(x, y);
+    canvas.style.cursor = hoveredNode && !hoveredNode.locked ? "pointer" : "default";
+  });
+
+  canvas.addEventListener("mousedown", e => {
+    if (levelSolved) return;
+    const rect = canvas.getBoundingClientRect();
+    const { x, y } = screenToWorld(e.clientX - rect.left, e.clientY - rect.top);
+    const node = findNodeAt(x, y);
+    if (!node || node.locked) return;
+
+    if (e.button === 2) {
+      node.angle = normalizeAngle((node.angle || 0) - 45);
+      moves++;
+      playClick();
+      updateRays();
+      return;
+    }
+
+    if (node.movable) {
+      draggingNode = node;
+      dragOffset.x = node.x - x;
+      dragOffset.y = node.y - y;
+      didDrag = false;
+    } else {
+      node.angle = normalizeAngle((node.angle || 0) + 45);
+      moves++;
+      playClick();
+      updateRays();
+    }
+  });
+
+  window.addEventListener("mouseup", () => {
+    if (draggingNode) {
+      if (!didDrag) {
+        draggingNode.angle = normalizeAngle((draggingNode.angle || 0) + 45);
+        moves++;
+        playClick();
+        updateRays();
+      } else {
+        moves++;
+        updateHUD();
+      }
+      draggingNode = null;
+    }
+  });
+
+  canvas.addEventListener("contextmenu", e => e.preventDefault());
+
+  window.addEventListener("keydown", e => {
+    if (e.key.toLowerCase() === "r") {
+      loadLevel(currentLevelIdx);
+    }
+  });
+
+  btnPrev.addEventListener("click", () => loadLevel(currentLevelIdx - 1));
+  btnNext.addEventListener("click", () => loadLevel(currentLevelIdx + 1));
+  btnReset.addEventListener("click", () => loadLevel(currentLevelIdx));
+  btnReplay.addEventListener("click", () => loadLevel(currentLevelIdx));
+  btnNextLevel.addEventListener("click", () => loadLevel(currentLevelIdx + 1));
+  btnSound.addEventListener("click", () => {
+    soundEnabled = !soundEnabled;
+    btnSound.textContent = soundEnabled ? "🔊" : "🔇";
+  });
+
+  loadLevel(0);
+  requestAnimationFrame(render);
+})();

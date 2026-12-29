@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Obelisk Spectroscope</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <header id="hud-top">
+      <div class="brand">
+        <span class="brand-glyph">◈</span>
+        <span class="brand-title">OBELISK SPECTROSCOPE</span>
+      </div>
+      <div class="hud-stats">
+        <div class="stat-pill">
+          <span class="stat-label">CHAMBER</span>
+          <span id="level-display" class="stat-value">1 / 6</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">TITLE</span>
+          <span id="level-name" class="stat-value">First Light</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">MOVES</span>
+          <span id="moves-display" class="stat-value">0</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">OBELISKS</span>
+          <span id="obelisks-display" class="stat-value">0 / 1</span>
+        </div>
+      </div>
+      <div class="hud-actions">
+        <button id="btn-prev" class="icon-btn" title="Previous Chamber">◀</button>
+        <button id="btn-next" class="icon-btn" title="Next Chamber">▶</button>
+        <button id="btn-reset" class="action-btn" title="Reset Chamber (R)">Reset</button>
+        <button id="btn-sound" class="icon-btn" title="Toggle Sound">🔊</button>
+      </div>
+    </header>
+
+    <main id="stage-wrap">
+      <canvas id="game-canvas"></canvas>
+
+      <div id="victory-overlay" class="overlay hidden">
+        <div class="overlay-card">
+          <div class="overlay-glyph">◈</div>
+          <h2>HARMONIC RESONANCE</h2>
+          <p id="victory-subtitle">Chamber aligned in 0 moves.</p>
+          <div class="overlay-buttons">
+            <button id="btn-replay" class="action-btn secondary">Replay</button>
+            <button id="btn-next-level" class="action-btn primary">Next Chamber →</button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <footer id="hud-bottom">
+      <div class="controls-hint">
+        <span><kbd>Click</kbd> Rotate element 45°</span>
+        <span><kbd>Right-Click</kbd> Rotate −45°</span>
+        <span><kbd>Drag</kbd> Move unlocked nodes</span>
+        <span><kbd>R</kbd> Reset</span>
+      </div>
+      <div class="spectrum-legend">
+        <span class="legend-item"><i class="dot r"></i>R</span>
+        <span class="legend-item"><i class="dot g"></i>G</span>
+        <span class="legend-item"><i class="dot b"></i>B</span>
+        <span class="legend-item"><i class="dot y"></i>R+G</span>
+        <span class="legend-item"><i class="dot c"></i>G+B</span>
+        <span class="legend-item"><i class="dot m"></i>R+B</span>
+        <span class="legend-item"><i class="dot w"></i>R+G+B</span>
+      </div>
+    </footer>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
