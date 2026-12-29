@@ -79,8 +79,8 @@
       name: "First Light",
       nodes: [
         { type: "emitter", x: 140, y: 300, angle: 0, color: 7, locked: true },
-        { type: "prism", x: 380, y: 300, angle: 0, movable: true },
-        { type: "prism", x: 600, y: 300, angle: 45, movable: true },
+        { type: "prism", x: 380, y: 300, angle: 0, movable: true, rail: { x1: 380, y1: 150, x2: 380, y2: 450 } },
+        { type: "prism", x: 600, y: 300, angle: 45, movable: true, rail: { x1: 600, y1: 150, x2: 600, y2: 450 } },
         { type: "obelisk", x: 840, y: 170, requiredColor: 1, locked: true },
         { type: "obelisk", x: 840, y: 300, requiredColor: 2, locked: true },
         { type: "obelisk", x: 840, y: 430, requiredColor: 4, locked: true }
@@ -498,6 +498,44 @@
     }
   }
 
+  function drawRails() {
+    for (const n of nodes) {
+      if (!n.movable) continue;
+      const rail = n.rail || { x1: n.x, y1: Math.max(60, n.y - 120), x2: n.x, y2: Math.min(WORLD_H - 60, n.y + 120) };
+      n.rail = rail;
+
+      ctx.save();
+      ctx.strokeStyle = "rgba(245, 185, 66, 0.25)";
+      ctx.lineWidth = 6;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(rail.x1, rail.y1);
+      ctx.lineTo(rail.x2, rail.y2);
+      ctx.stroke();
+
+      ctx.strokeStyle = "rgba(255, 215, 140, 0.55)";
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(rail.x1, rail.y1);
+      ctx.lineTo(rail.x2, rail.y2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Rail end caps
+      ctx.fillStyle = "#f5b942";
+      [
+        [rail.x1, rail.y1],
+        [rail.x2, rail.y2]
+      ].forEach(([rx, ry]) => {
+        ctx.beginPath();
+        ctx.arc(rx, ry, 4, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.restore();
+    }
+  }
+
   function drawRays() {
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
@@ -712,6 +750,7 @@
 
     drawDesertBackground();
     drawGrid();
+    drawRails();
 
     // Warm desert dust motes
     for (const d of dust) {
@@ -745,8 +784,20 @@
 
     if (draggingNode) {
       didDrag = true;
-      draggingNode.x = Math.max(40, Math.min(WORLD_W - 40, x + dragOffset.x));
-      draggingNode.y = Math.max(40, Math.min(WORLD_H - 40, y + dragOffset.y));
+      const tx = x + dragOffset.x;
+      const ty = y + dragOffset.y;
+      if (draggingNode.rail) {
+        const { x1, y1, x2, y2 } = draggingNode.rail;
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const lenSq = dx * dx + dy * dy;
+        const t = lenSq > 0 ? Math.max(0, Math.min(1, ((tx - x1) * dx + (ty - y1) * dy) / lenSq)) : 0;
+        draggingNode.x = x1 + dx * t;
+        draggingNode.y = y1 + dy * t;
+      } else {
+        draggingNode.x = Math.max(40, Math.min(WORLD_W - 40, tx));
+        draggingNode.y = Math.max(40, Math.min(WORLD_H - 40, ty));
+      }
       updateRays();
       return;
     }
