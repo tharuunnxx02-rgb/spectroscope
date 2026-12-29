@@ -1,11 +1,11 @@
 :root {
-  --bg-deep: #07090e;
-  --bg-panel: rgba(13, 17, 26, 0.88);
-  --border-subtle: rgba(120, 160, 210, 0.16);
-  --text-main: #e6eef8;
-  --text-muted: #7f91a8;
-  --accent-cyan: #4deeea;
-  --accent-amber: #f5b942;
+  --bg-deep: #140c07;
+  --bg-panel: rgba(28, 17, 10, 0.88);
+  --border-subtle: rgba(235, 175, 95, 0.24);
+  --text-main: #f8ebd8;
+  --text-muted: #c2a37e;
+  --accent-cyan: #f5b942;
+  --accent-amber: #ff8c42;
 }
 
 * {
@@ -19,7 +19,7 @@ html, body {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: radial-gradient(circle at 50% 45%, #111726 0%, var(--bg-deep) 75%);
+  background: radial-gradient(circle at 50% 45%, #2d1a0e 0%, var(--bg-deep) 78%);
   color: var(--text-main);
   font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
 }
@@ -168,9 +168,9 @@ html, body {
 }
 
 .overlay-card {
-  background: linear-gradient(160deg, #121928, #0b0f19);
-  border: 1px solid rgba(77, 238, 234, 0.35);
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65), 0 0 30px rgba(77, 238, 234, 0.12);
+  background: linear-gradient(160deg, #26160c, #140b06);
+  border: 1px solid rgba(245, 185, 66, 0.42);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65), 0 0 30px rgba(245, 185, 66, 0.16);
   border-radius: 14px;
   padding: 28px 36px;
   text-align: center;

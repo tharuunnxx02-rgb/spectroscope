@@ -387,8 +387,95 @@
     };
   }
 
+  function drawDesertBackground() {
+    // Warm dusk sky gradient
+    const sky = ctx.createLinearGradient(0, 0, 0, WORLD_H);
+    sky.addColorStop(0, "#190e0a");
+    sky.addColorStop(0.55, "#3a1e12");
+    sky.addColorStop(0.82, "#6e381b");
+    sky.addColorStop(1, "#2a160c");
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+
+    // Warm sun/moon glow near horizon
+    const sunGlow = ctx.createRadialGradient(500, 390, 10, 500, 390, 290);
+    sunGlow.addColorStop(0, "rgba(255, 196, 102, 0.24)");
+    sunGlow.addColorStop(0.5, "rgba(235, 120, 48, 0.1)");
+    sunGlow.addColorStop(1, "rgba(235, 120, 48, 0)");
+    ctx.fillStyle = sunGlow;
+    ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+
+    // Distant sandstone temples / ziggurats
+    ctx.fillStyle = "rgba(58, 30, 18, 0.72)";
+    // Left stepped temple
+    ctx.fillRect(70, 335, 130, 90);
+    ctx.fillRect(90, 310, 90, 25);
+    ctx.fillRect(112, 290, 46, 20);
+    // Right temple colonnade
+    ctx.fillRect(770, 325, 160, 100);
+    for (let i = 0; i < 5; i++) {
+      ctx.fillRect(782 + i * 31, 290, 14, 35);
+    }
+    ctx.fillRect(775, 280, 150, 12);
+
+    // Background glowing obelisks
+    const bgObelisks = [
+      { x: 255, y: 365, h: 115, w: 18 },
+      { x: 710, y: 375, h: 100, w: 16 }
+    ];
+    for (const ob of bgObelisks) {
+      const pulse = 0.45 + 0.2 * Math.sin(animTime * 2 + ob.x);
+      const aura = ctx.createRadialGradient(ob.x, ob.y - ob.h * 0.7, 2, ob.x, ob.y - ob.h * 0.7, 55);
+      aura.addColorStop(0, `rgba(255, 195, 85, ${pulse * 0.45})`);
+      aura.addColorStop(1, "rgba(255, 160, 50, 0)");
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(ob.x, ob.y - ob.h * 0.7, 55, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#4b2917";
+      ctx.beginPath();
+      ctx.moveTo(ob.x - ob.w / 2, ob.y);
+      ctx.lineTo(ob.x - ob.w * 0.32, ob.y - ob.h * 0.84);
+      ctx.lineTo(ob.x, ob.y - ob.h);
+      ctx.lineTo(ob.x + ob.w * 0.32, ob.y - ob.h * 0.84);
+      ctx.lineTo(ob.x + ob.w / 2, ob.y);
+      ctx.closePath();
+      ctx.fill();
+
+      // Glowing rune line
+      ctx.strokeStyle = `rgba(255, 206, 105, ${pulse})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(ob.x, ob.y - ob.h * 0.2);
+      ctx.lineTo(ob.x, ob.y - ob.h * 0.78);
+      ctx.stroke();
+    }
+
+    // Rolling sandstone dunes
+    ctx.fillStyle = "rgba(86, 46, 24, 0.65)";
+    ctx.beginPath();
+    ctx.moveTo(0, 430);
+    ctx.quadraticCurveTo(240, 375, 500, 425);
+    ctx.quadraticCurveTo(760, 470, 1000, 405);
+    ctx.lineTo(1000, WORLD_H);
+    ctx.lineTo(0, WORLD_H);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = "rgba(52, 27, 15, 0.78)";
+    ctx.beginPath();
+    ctx.moveTo(0, 485);
+    ctx.quadraticCurveTo(310, 435, 620, 490);
+    ctx.quadraticCurveTo(840, 525, 1000, 475);
+    ctx.lineTo(1000, WORLD_H);
+    ctx.lineTo(0, WORLD_H);
+    ctx.closePath();
+    ctx.fill();
+  }
+
   function drawGrid() {
-    ctx.strokeStyle = "rgba(120, 160, 210, 0.06)";
+    ctx.strokeStyle = "rgba(245, 185, 95, 0.08)";
     ctx.lineWidth = 1;
     const step = 40;
     for (let x = 0; x <= WORLD_W; x += step) {
@@ -584,13 +671,14 @@
     ctx.translate(offsetX, offsetY);
     ctx.scale(scale, scale);
 
+    drawDesertBackground();
     drawGrid();
 
-    // Dust motes
+    // Warm desert dust motes
     for (const d of dust) {
       d.x = (d.x + d.vx * dt + WORLD_W) % WORLD_W;
       d.y = (d.y + d.vy * dt + WORLD_H) % WORLD_H;
-      ctx.fillStyle = `rgba(180, 210, 255, ${d.alpha})`;
+      ctx.fillStyle = `rgba(255, 205, 130, ${d.alpha})`;
       ctx.beginPath();
       ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
       ctx.fill();
