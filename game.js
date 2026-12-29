@@ -221,6 +221,7 @@
     const litCount = obelisks.filter(o => o.receivedColor === o.requiredColor).length;
     obelisksDisplay.textContent = `${litCount} / ${obelisks.length}`;
     timeDisplay.textContent = `${Math.ceil(timeRemaining)}s`;
+    timeDisplay.style.color = timeRemaining <= 15 ? "#ff5c5c" : "";
     scoreDisplay.textContent = score;
   }
 
@@ -931,6 +932,7 @@
     if (gameStarted && !levelSolved && !gameOver && timeRemaining > 0) {
       timeRemaining = Math.max(0, timeRemaining - dt);
       timeDisplay.textContent = `${Math.ceil(timeRemaining)}s`;
+      timeDisplay.style.color = timeRemaining <= 15 ? "#ff5c5c" : "";
       if (timeRemaining <= 0) {
         gameOver = true;
         gameoverOverlay.classList.remove("hidden");
