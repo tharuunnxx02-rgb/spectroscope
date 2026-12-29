@@ -26,13 +26,13 @@
 
   // Color bitmask: R=1, G=2, B=4
   const COLOR_MAP = {
-    1: { name: "Red", hex: "#ff3b5c", rgb: "255, 59, 92" },
-    2: { name: "Green", hex: "#38e56b", rgb: "56, 229, 107" },
-    4: { name: "Blue", hex: "#3b82ff", rgb: "59, 130, 255" },
-    3: { name: "Yellow", hex: "#ffe44d", rgb: "255, 228, 77" },
-    6: { name: "Cyan", hex: "#4deeea", rgb: "77, 238, 234" },
-    5: { name: "Magenta", hex: "#e85dff", rgb: "232, 93, 255" },
-    7: { name: "White", hex: "#ffffff", rgb: "255, 255, 255" }
+    1: { name: "Red", element: "Fire", hex: "#ff3b5c", rgb: "255, 59, 92" },
+    2: { name: "Green", element: "Verdant", hex: "#38e56b", rgb: "56, 229, 107" },
+    4: { name: "Blue", element: "Aether", hex: "#3b82ff", rgb: "59, 130, 255" },
+    3: { name: "Yellow", element: "Solar", hex: "#ffe44d", rgb: "255, 228, 77" },
+    6: { name: "Cyan", element: "Tide", hex: "#4deeea", rgb: "77, 238, 234" },
+    5: { name: "Magenta", element: "Void", hex: "#e85dff", rgb: "232, 93, 255" },
+    7: { name: "White", element: "Pure", hex: "#ffffff", rgb: "255, 255, 255" }
   };
 
   // --- Web Audio Synthesizer ---
@@ -752,6 +752,27 @@
       ctx.beginPath();
       ctx.arc(0, 0, 7, 0, Math.PI * 2);
       ctx.fill();
+
+      // Elemental lock label & required light bands
+      ctx.fillStyle = lit ? "#ffffff" : "rgba(248, 235, 216, 0.85)";
+      ctx.font = "bold 10px Segoe UI";
+      ctx.textAlign = "center";
+      ctx.fillText(req.element.toUpperCase(), 0, -33);
+
+      const reqBands = [1, 2, 4].filter(bit => n.requiredColor & bit);
+      const bandW = 10;
+      const gap = 4;
+      const totalW = reqBands.length * bandW + (reqBands.length - 1) * gap;
+      reqBands.forEach((bit, idx) => {
+        const bCol = COLOR_MAP[bit];
+        const hasBand = (n.receivedColor & bit) !== 0;
+        const bx = -totalW / 2 + idx * (bandW + gap);
+        ctx.fillStyle = hasBand ? bCol.hex : `rgba(${bCol.rgb}, 0.25)`;
+        ctx.strokeStyle = bCol.hex;
+        ctx.lineWidth = 1;
+        ctx.fillRect(bx, 31, bandW, 5);
+        ctx.strokeRect(bx, 31, bandW, 5);
+      });
     }
 
     ctx.restore();
