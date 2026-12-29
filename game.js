@@ -549,8 +549,36 @@
 
     if (n.type === "emitter") {
       const col = COLOR_MAP[n.color];
+      const pulse = 0.75 + 0.25 * Math.sin(animTime * 4);
+
+      // Outer glowing corona
+      const glow = ctx.createRadialGradient(0, 0, 4, 0, 0, 46);
+      glow.addColorStop(0, `rgba(${col.rgb}, ${0.55 * pulse})`);
+      glow.addColorStop(0.5, `rgba(${col.rgb}, ${0.2 * pulse})`);
+      glow.addColorStop(1, `rgba(${col.rgb}, 0)`);
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(0, 0, 46, 0, Math.PI * 2);
+      ctx.fill();
+
       ctx.rotate(degToRad(n.angle));
-      ctx.fillStyle = "#1a2234";
+
+      // Colored light bands streaming into the spectroscope
+      const bandColors = n.color === 7
+        ? ["#ff3b5c", "#38e56b", "#3b82ff"]
+        : [col.hex];
+      bandColors.forEach((bHex, idx) => {
+        const offset = (idx - (bandColors.length - 1) / 2) * 5;
+        ctx.strokeStyle = bHex;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(16, offset);
+        ctx.lineTo(34, offset);
+        ctx.stroke();
+      });
+
+      // Emitter housing
+      ctx.fillStyle = "#24150d";
       ctx.strokeStyle = col.hex;
       ctx.lineWidth = 2.5;
       ctx.beginPath();
@@ -558,7 +586,12 @@
       ctx.fill();
       ctx.stroke();
 
-      // Emitter nozzle
+      // Glowing core & nozzle
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(0, 0, 7, 0, Math.PI * 2);
+      ctx.fill();
+
       ctx.fillStyle = col.hex;
       ctx.beginPath();
       ctx.moveTo(14, -6);
