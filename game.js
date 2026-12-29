@@ -8,6 +8,8 @@
   const obelisksDisplay = document.getElementById("obelisks-display");
   const victoryOverlay = document.getElementById("victory-overlay");
   const victorySubtitle = document.getElementById("victory-subtitle");
+  const startOverlay = document.getElementById("start-overlay");
+  const btnStart = document.getElementById("btn-start");
 
   const btnPrev = document.getElementById("btn-prev");
   const btnNext = document.getElementById("btn-next");
@@ -144,6 +146,7 @@
   let rays = [];
   let moves = 0;
   let levelSolved = false;
+  let gameStarted = false;
   let hoveredNode = null;
   let draggingNode = null;
   let dragOffset = { x: 0, y: 0 };
@@ -717,7 +720,7 @@
   });
 
   canvas.addEventListener("mousedown", e => {
-    if (levelSolved) return;
+    if (!gameStarted || levelSolved) return;
     const rect = canvas.getBoundingClientRect();
     const { x, y } = screenToWorld(e.clientX - rect.left, e.clientY - rect.top);
     const node = findNodeAt(x, y);
@@ -762,9 +765,17 @@
   canvas.addEventListener("contextmenu", e => e.preventDefault());
 
   window.addEventListener("keydown", e => {
+    if (!gameStarted) return;
     if (e.key.toLowerCase() === "r") {
       loadLevel(currentLevelIdx);
     }
+  });
+
+  btnStart.addEventListener("click", () => {
+    gameStarted = true;
+    startOverlay.classList.add("hidden");
+    loadLevel(0);
+    playClick();
   });
 
   btnPrev.addEventListener("click", () => loadLevel(currentLevelIdx - 1));
