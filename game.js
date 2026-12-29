@@ -151,6 +151,7 @@
   let levelSolved = false;
   let gameStarted = false;
   let hoveredNode = null;
+  let selectedNode = null;
   let draggingNode = null;
   let dragOffset = { x: 0, y: 0 };
   let didDrag = false;
@@ -177,6 +178,7 @@
     }));
     moves = 0;
     levelSolved = false;
+    selectedNode = nodes.find(n => !n.locked) || null;
     victoryOverlay.classList.add("hidden");
     updateRays();
     updateHUD();
@@ -580,7 +582,16 @@
     ctx.translate(n.x, n.y);
 
     const isHovered = hoveredNode === n;
-    if (isHovered && !n.locked) {
+    const isSelected = selectedNode === n;
+    if (isSelected && !n.locked) {
+      ctx.strokeStyle = "#f5b942";
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.arc(0, 0, 34, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    } else if (isHovered && !n.locked) {
       ctx.strokeStyle = "rgba(77, 238, 234, 0.5)";
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -853,8 +864,50 @@
 
   window.addEventListener("keydown", e => {
     if (!gameStarted) return;
-    if (e.key.toLowerCase() === "r") {
+    const key = e.key.toLowerCase();
+
+    if (key === "r") {
       loadLevel(currentLevelIdx);
+      return;
+    }
+
+    if (e.key === "Tab") {
+      e.preventDefault();
+      const adjustable = nodes.filter(n => !n.locked);
+      if (adjustable.length === 0) return;
+      const idx = adjustable.indexOf(selectedNode);
+      const step = e.shiftKey ? -1 : 1;
+      selectedNode = adjustable[(idx + step + adjustable.length) % adjustable.length];
+      playClick();
+      return;
+    }
+
+    if (!selectedNode || levelSolved) return;
+
+    const dir =
+      key === "a" || e.key === "ArrowLeft" || e.key === "ArrowUp"
+        ? -1
+        : key === "d" || e.key === "ArrowRight" || e.key === "ArrowDown"
+        ? 1
+        : 0;
+
+    if (dir !== 0) {
+      e.preventDefault();
+      if (selectedNode.movable && selectedNode.rail) {
+        const { x1, y1, x2, y2 } = selectedNode.rail;
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const lenSq = dx * dx + dy * dy;
+        let t = lenSq > 0 ? ((selectedNode.x - x1) * dx + (selectedNode.y - y1) * dy) / lenSq : 0;
+        t = Math.max(0, Math.min(1, t + dir * 0.06));
+        selectedNode.x = x1 + dx * t;
+        selectedNode.y = y1 + dy * t;
+      } else {
+        selectedNode.angle = normalizeAngle((selectedNode.angle || 0) + dir * 45);
+      }
+      moves++;
+      playClick();
+      updateRays();
     }
   });
 
