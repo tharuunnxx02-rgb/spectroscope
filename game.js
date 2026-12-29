@@ -366,6 +366,7 @@
         playResonate();
       }
       ob.wasLit = lit;
+      ob.activated = lit;
       if (!lit) allLit = false;
     }
 
@@ -757,7 +758,7 @@
       ctx.fillStyle = lit ? "#ffffff" : "rgba(248, 235, 216, 0.85)";
       ctx.font = "bold 10px Segoe UI";
       ctx.textAlign = "center";
-      ctx.fillText(req.element.toUpperCase(), 0, -33);
+      ctx.fillText(lit ? `${req.element.toUpperCase()} • ACTIVE` : req.element.toUpperCase(), 0, -33);
 
       const reqBands = [1, 2, 4].filter(bit => n.requiredColor & bit);
       const bandW = 10;
