@@ -166,6 +166,8 @@
   const activatedLocks = new Set();
   let levelSolved = false;
   let gameStarted = false;
+  let windTimer = 0;
+  let windDir = 1;
   let hoveredNode = null;
   let selectedNode = null;
   let draggingNode = null;
@@ -194,6 +196,8 @@
     }));
     moves = 0;
     timeRemaining = 90;
+    windTimer = 0;
+    windDir = 1;
     levelSolved = false;
     selectedNode = nodes.find(n => !n.locked) || null;
     victoryOverlay.classList.add("hidden");
@@ -849,6 +853,41 @@
       timeDisplay.textContent = `${Math.ceil(timeRemaining)}s`;
     }
 
+    const hasWind = !LEVELS[currentLevelIdx]?.noWind;
+    let windWarning = false;
+    let windActive = false;
+
+    if (gameStarted && !levelSolved && hasWind) {
+      windTimer += dt;
+      if (windTimer >= 12) {
+        windTimer = 0;
+        windDir *= -1;
+      } else if (windTimer >= 9.5) {
+        windActive = true;
+        let moved = false;
+        for (const n of nodes) {
+          if (!n.locked && n.movable && n.rail) {
+            const { x1, y1, x2, y2 } = n.rail;
+            const dx = x2 - x1;
+            const dy = y2 - y1;
+            const lenSq = dx * dx + dy * dy;
+            let t = lenSq > 0 ? ((n.x - x1) * dx + (n.y - y1) * dy) / lenSq : 0;
+            t = Math.max(0, Math.min(1, t + windDir * 0.08 * dt));
+            const nx = x1 + dx * t;
+            const ny = y1 + dy * t;
+            if (canMoveTo(n, nx, ny)) {
+              n.x = nx;
+              n.y = ny;
+              moved = true;
+            }
+          }
+        }
+        if (moved) updateRays();
+      } else if (windTimer >= 6.5) {
+        windWarning = true;
+      }
+    }
+
     const dpr = window.devicePixelRatio || 1;
     const rect = canvas.getBoundingClientRect();
     if (canvas.width !== Math.floor(rect.width * dpr) || canvas.height !== Math.floor(rect.height * dpr)) {
@@ -869,11 +908,11 @@
     drawRails();
 
     // Warm desert dust motes (still when noWind is active)
-    const hasWind = !LEVELS[currentLevelIdx]?.noWind;
     for (const d of dust) {
       if (hasWind) {
-        d.x = (d.x + d.vx * dt + WORLD_W) % WORLD_W;
-        d.y = (d.y + d.vy * dt + WORLD_H) % WORLD_H;
+        const speedMul = windActive ? 4.5 : 1;
+        d.x = (d.x + (d.vx + (windActive ? windDir * 45 : 0)) * dt * speedMul + WORLD_W) % WORLD_W;
+        d.y = (d.y + d.vy * dt * speedMul + WORLD_H) % WORLD_H;
       }
       ctx.fillStyle = `rgba(255, 205, 130, ${d.alpha})`;
       ctx.beginPath();
@@ -883,6 +922,19 @@
 
     drawRays();
     nodes.forEach(drawNode);
+
+    if (windWarning || windActive) {
+      ctx.save();
+      ctx.fillStyle = windActive ? "rgba(255, 140, 66, 0.9)" : "rgba(245, 185, 66, 0.9)";
+      ctx.font = "bold 13px Segoe UI";
+      ctx.textAlign = "center";
+      ctx.fillText(
+        windActive ? "〰 DESERT WIND GUST 〰" : "⚠ DESERT WIND GUST INCOMING",
+        WORLD_W / 2,
+        WORLD_H - 22
+      );
+      ctx.restore();
+    }
 
     ctx.restore();
     requestAnimationFrame(render);
