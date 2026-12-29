@@ -78,9 +78,12 @@
     {
       name: "First Light",
       nodes: [
-        { type: "emitter", x: 160, y: 300, angle: 0, color: 7, locked: true },
-        { type: "mirror", x: 500, y: 300, angle: 0, movable: false },
-        { type: "obelisk", x: 500, y: 120, requiredColor: 7, locked: true }
+        { type: "emitter", x: 140, y: 300, angle: 0, color: 7, locked: true },
+        { type: "prism", x: 380, y: 300, angle: 0, movable: true },
+        { type: "prism", x: 600, y: 300, angle: 45, movable: true },
+        { type: "obelisk", x: 840, y: 170, requiredColor: 1, locked: true },
+        { type: "obelisk", x: 840, y: 300, requiredColor: 2, locked: true },
+        { type: "obelisk", x: 840, y: 430, requiredColor: 4, locked: true }
       ]
     },
     {
