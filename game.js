@@ -88,14 +88,15 @@
       ]
     },
     {
-      name: "First Light",
+      name: "Twin Rails",
       nodes: [
-        { type: "emitter", x: 140, y: 300, angle: 0, color: 7, locked: true },
-        { type: "prism", x: 380, y: 300, angle: 0, movable: true, charge: "+", rail: { x1: 380, y1: 150, x2: 380, y2: 450 } },
-        { type: "prism", x: 600, y: 300, angle: 45, movable: true, charge: "-", rail: { x1: 600, y1: 150, x2: 600, y2: 450 } },
-        { type: "obelisk", x: 840, y: 170, requiredColor: 1, locked: true },
-        { type: "obelisk", x: 840, y: 300, requiredColor: 2, locked: true },
-        { type: "obelisk", x: 840, y: 430, requiredColor: 4, locked: true }
+        { type: "emitter", x: 130, y: 300, angle: 0, color: 7, locked: true },
+        { type: "prism", x: 320, y: 300, angle: 0, movable: true, charge: "+", rail: { x1: 320, y1: 160, x2: 320, y2: 440 } },
+        { type: "mirror", x: 520, y: 200, angle: 45, movable: true, charge: "-", rail: { x1: 520, y1: 120, x2: 520, y2: 280 } },
+        { type: "mirror", x: 520, y: 400, angle: 135, movable: true, charge: "+", rail: { x1: 520, y1: 320, x2: 520, y2: 480 } },
+        { type: "filter", x: 700, y: 200, angle: 0, filterColor: 1, movable: true, charge: "-", rail: { x1: 660, y1: 200, x2: 760, y2: 200 } },
+        { type: "obelisk", x: 860, y: 200, requiredColor: 1, locked: true },
+        { type: "obelisk", x: 860, y: 400, requiredColor: 4, locked: true }
       ]
     },
     {
