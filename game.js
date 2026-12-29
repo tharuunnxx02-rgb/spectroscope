@@ -168,6 +168,8 @@
   let gameStarted = false;
   let windTimer = 0;
   let windDir = 1;
+  let holdTimer = 0;
+  const HOLD_DURATION = 3.0;
   let hoveredNode = null;
   let selectedNode = null;
   let draggingNode = null;
@@ -198,6 +200,7 @@
     timeRemaining = 90;
     windTimer = 0;
     windDir = 1;
+    holdTimer = 0;
     levelSolved = false;
     selectedNode = nodes.find(n => !n.locked) || null;
     victoryOverlay.classList.add("hidden");
@@ -419,7 +422,7 @@
       if (!lit) allLit = false;
     }
 
-    if (allLit && !levelSolved) {
+    if (allLit && !levelSolved && currentLevelIdx !== 1) {
       levelSolved = true;
       playVictory();
       victorySubtitle.textContent = `Chamber aligned in ${moves} move${moves === 1 ? "" : "s"}.`;
@@ -586,7 +589,31 @@
         ctx.arc(rx, ry, 4, 0, Math.PI * 2);
         ctx.fill();
       });
+      if (currentLevelIdx === 1 && holdTimer > 0 && !levelSolved) {
+      const barW = 260;
+      const barH = 12;
+      const bx = (WORLD_W - barW) / 2;
+      const by = 54;
+      const pct = Math.min(1, holdTimer / HOLD_DURATION);
+
+      ctx.save();
+      ctx.fillStyle = "rgba(20, 12, 7, 0.85)";
+      ctx.strokeStyle = "rgba(245, 185, 66, 0.6)";
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(bx, by, barW, barH);
+      ctx.strokeRect(bx, by, barW, barH);
+
+      ctx.fillStyle = "#f5b942";
+      ctx.fillRect(bx + 2, by + 2, (barW - 4) * pct, barH - 4);
+
+      ctx.fillStyle = "#f8ebd8";
+      ctx.font = "bold 11px Segoe UI";
+      ctx.textAlign = "center";
+      ctx.fillText(`RESONANCE HOLD: ${holdTimer.toFixed(1)}s / ${HOLD_DURATION.toFixed(1)}s`, WORLD_W / 2, by + 26);
       ctx.restore();
+    }
+
+    ctx.restore();
     }
   }
 
@@ -647,6 +674,30 @@
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(n.charge, 22, -22);
+    }
+
+    if (currentLevelIdx === 1 && holdTimer > 0 && !levelSolved) {
+      const barW = 260;
+      const barH = 12;
+      const bx = (WORLD_W - barW) / 2;
+      const by = 54;
+      const pct = Math.min(1, holdTimer / HOLD_DURATION);
+
+      ctx.save();
+      ctx.fillStyle = "rgba(20, 12, 7, 0.85)";
+      ctx.strokeStyle = "rgba(245, 185, 66, 0.6)";
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(bx, by, barW, barH);
+      ctx.strokeRect(bx, by, barW, barH);
+
+      ctx.fillStyle = "#f5b942";
+      ctx.fillRect(bx + 2, by + 2, (barW - 4) * pct, barH - 4);
+
+      ctx.fillStyle = "#f8ebd8";
+      ctx.font = "bold 11px Segoe UI";
+      ctx.textAlign = "center";
+      ctx.fillText(`RESONANCE HOLD: ${holdTimer.toFixed(1)}s / ${HOLD_DURATION.toFixed(1)}s`, WORLD_W / 2, by + 26);
+      ctx.restore();
     }
 
     ctx.restore();
@@ -841,6 +892,30 @@
       ctx.fillText(n.charge, 22, -22);
     }
 
+    if (currentLevelIdx === 1 && holdTimer > 0 && !levelSolved) {
+      const barW = 260;
+      const barH = 12;
+      const bx = (WORLD_W - barW) / 2;
+      const by = 54;
+      const pct = Math.min(1, holdTimer / HOLD_DURATION);
+
+      ctx.save();
+      ctx.fillStyle = "rgba(20, 12, 7, 0.85)";
+      ctx.strokeStyle = "rgba(245, 185, 66, 0.6)";
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(bx, by, barW, barH);
+      ctx.strokeRect(bx, by, barW, barH);
+
+      ctx.fillStyle = "#f5b942";
+      ctx.fillRect(bx + 2, by + 2, (barW - 4) * pct, barH - 4);
+
+      ctx.fillStyle = "#f8ebd8";
+      ctx.font = "bold 11px Segoe UI";
+      ctx.textAlign = "center";
+      ctx.fillText(`RESONANCE HOLD: ${holdTimer.toFixed(1)}s / ${HOLD_DURATION.toFixed(1)}s`, WORLD_W / 2, by + 26);
+      ctx.restore();
+    }
+
     ctx.restore();
   }
 
@@ -851,6 +926,25 @@
     if (gameStarted && !levelSolved && timeRemaining > 0) {
       timeRemaining = Math.max(0, timeRemaining - dt);
       timeDisplay.textContent = `${Math.ceil(timeRemaining)}s`;
+    }
+
+    // Level 2: require both elemental locks to stay matched for 3 seconds
+    if (gameStarted && !levelSolved && currentLevelIdx === 1) {
+      const obelisks = nodes.filter(n => n.type === "obelisk");
+      const allLit = obelisks.length > 0 && obelisks.every(o => o.receivedColor === o.requiredColor);
+      if (allLit) {
+        holdTimer = Math.min(HOLD_DURATION, holdTimer + dt);
+        if (holdTimer >= HOLD_DURATION) {
+          levelSolved = true;
+          playVictory();
+          victorySubtitle.textContent = `Chamber aligned in ${moves} move${moves === 1 ? "" : "s"}.`;
+          setTimeout(() => {
+            victoryOverlay.classList.remove("hidden");
+          }, 350);
+        }
+      } else {
+        holdTimer = 0;
+      }
     }
 
     const hasWind = !LEVELS[currentLevelIdx]?.noWind;
@@ -933,6 +1027,54 @@
         WORLD_W / 2,
         WORLD_H - 22
       );
+      if (currentLevelIdx === 1 && holdTimer > 0 && !levelSolved) {
+      const barW = 260;
+      const barH = 12;
+      const bx = (WORLD_W - barW) / 2;
+      const by = 54;
+      const pct = Math.min(1, holdTimer / HOLD_DURATION);
+
+      ctx.save();
+      ctx.fillStyle = "rgba(20, 12, 7, 0.85)";
+      ctx.strokeStyle = "rgba(245, 185, 66, 0.6)";
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(bx, by, barW, barH);
+      ctx.strokeRect(bx, by, barW, barH);
+
+      ctx.fillStyle = "#f5b942";
+      ctx.fillRect(bx + 2, by + 2, (barW - 4) * pct, barH - 4);
+
+      ctx.fillStyle = "#f8ebd8";
+      ctx.font = "bold 11px Segoe UI";
+      ctx.textAlign = "center";
+      ctx.fillText(`RESONANCE HOLD: ${holdTimer.toFixed(1)}s / ${HOLD_DURATION.toFixed(1)}s`, WORLD_W / 2, by + 26);
+      ctx.restore();
+    }
+
+    ctx.restore();
+    }
+
+    if (currentLevelIdx === 1 && holdTimer > 0 && !levelSolved) {
+      const barW = 260;
+      const barH = 12;
+      const bx = (WORLD_W - barW) / 2;
+      const by = 54;
+      const pct = Math.min(1, holdTimer / HOLD_DURATION);
+
+      ctx.save();
+      ctx.fillStyle = "rgba(20, 12, 7, 0.85)";
+      ctx.strokeStyle = "rgba(245, 185, 66, 0.6)";
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(bx, by, barW, barH);
+      ctx.strokeRect(bx, by, barW, barH);
+
+      ctx.fillStyle = "#f5b942";
+      ctx.fillRect(bx + 2, by + 2, (barW - 4) * pct, barH - 4);
+
+      ctx.fillStyle = "#f8ebd8";
+      ctx.font = "bold 11px Segoe UI";
+      ctx.textAlign = "center";
+      ctx.fillText(`RESONANCE HOLD: ${holdTimer.toFixed(1)}s / ${HOLD_DURATION.toFixed(1)}s`, WORLD_W / 2, by + 26);
       ctx.restore();
     }
 
